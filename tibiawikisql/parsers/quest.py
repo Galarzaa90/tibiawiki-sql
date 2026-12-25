@@ -25,6 +25,17 @@ def parse_links(value: str) -> list[str]:
     return list(link_pattern.findall(value))
 
 
+def parse_text(value: str) -> str | None:
+    """Get the plain text of an attribute, or `None` if it is empty or unknown."""
+    return clean_links(value, strip_question_mark=True) or None
+
+
+def parse_quest_log_name(value: str) -> str | None:
+    """Get the name of the quest log entry, or `None` if the attribute only tells whether there is one."""
+    name = parse_text(value)
+    return None if name is None or name.lower() in ("yes", "no") else name
+
+
 class QuestParser(BaseParser):
     """Parser for quests."""
 
@@ -33,16 +44,23 @@ class QuestParser(BaseParser):
     template_name = "Infobox_Quest"
     attribute_map: ClassVar = {
         "name": AttributeParser.required("name", html.unescape),
+        "aliases": AttributeParser.optional("aka", parse_text),
         "location": AttributeParser.optional("location", clean_links),
         "is_rookgaard_quest": AttributeParser.optional("rookgaardquest", parse_boolean, False),
         "type": AttributeParser.optional("type"),
-        "quest_log": AttributeParser.optional("log", parse_boolean),
+        "quest_log": AttributeParser.optional("log", lambda x: parse_boolean(x) or parse_quest_log_name(x) is not None),
+        "quest_log_name": AttributeParser.optional("log", parse_quest_log_name),
         "legend": AttributeParser.optional("legend", clean_links),
+        "history": AttributeParser.optional("history", parse_text),
         "level_required": AttributeParser.optional("lvl", parse_integer),
         "level_recommended": AttributeParser.optional("lvlrec", parse_integer),
+        "level_note": AttributeParser.optional("lvlnote", parse_text),
+        "rewards_description": AttributeParser.optional("reward", parse_text),
+        "dangers_description": AttributeParser.optional("dangers", parse_text),
         "active_time": AttributeParser.optional("time"),
         "estimated_time": AttributeParser.optional("timealloc"),
         "is_premium": AttributeParser.required("premium", parse_boolean),
+        "is_partially_premium": AttributeParser.optional("premium", lambda x: x.strip().lower() == "partial", False),
         "version": AttributeParser.optional("implemented"),
         "status": AttributeParser.status(),
     }

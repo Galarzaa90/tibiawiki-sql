@@ -9,7 +9,7 @@ from tibiawikisql.models.item import Book, Item, ItemAttribute, ItemProficiencyP
 from tibiawikisql.models.mount import Mount
 from tibiawikisql.models.npc import Npc, NpcDestination, NpcOffer, RashidPosition
 from tibiawikisql.models.outfit import Outfit, OutfitImage, OutfitQuest
-from tibiawikisql.models.quest import Quest, QuestDanger, QuestReward
+from tibiawikisql.models.quest import Quest, QuestDanger, QuestReward, QuestWalkthrough, QuestWalkthroughFile
 from tibiawikisql.models.spell import Spell
 from tibiawikisql.models.update import Update
 from tibiawikisql.models.world import World

@@ -1,10 +1,12 @@
 """Task for fetching and storing article images."""
 from __future__ import annotations
 
+import contextlib
 import datetime
 import json
 import os
 import sqlite3
+from types import SimpleNamespace
 from typing import Any
 
 import requests
@@ -21,6 +23,9 @@ OUTFIT_NAME_TEMPLATES = [
     "Outfit %s Female Addon 2.gif",
     "Outfit %s Female Addon 3.gif",
 ]
+
+MAX_CONSECUTIVE_FAILURES = 10
+"""Failed downloads in a row after which the image server is considered unavailable."""
 
 OUTFIT_ADDON_SEQUENCE = (0, 1, 2, 3) * 2
 OUTFIT_SEX_SEQUENCE = ["Male"] * 4 + ["Female"] * 4
@@ -116,6 +121,60 @@ def save_images(
         echo(f"\t-> {Style.RESET_ALL}{f'{Style.RESET_ALL},{Style.RESET_ALL}'.join(failed)}{Style.RESET_ALL}")
     echo(
         f"{Fore.GREEN}\tSaved {key} images in {t.elapsed:.2f} seconds."
+        f"\n\t{fetch_count:,} fetched, {cache_count:,} from cache.{Style.RESET_ALL}",
+    )
+
+
+def save_walkthrough_images(
+    conn: sqlite3.Connection,
+    *,
+    progress_bar: Any,
+    timed: Any,
+    echo: Any,
+) -> None:
+    """Fetch and save the images used in quest walkthroughs."""
+    folder = "quest_walkthrough_file"
+    rows = conn.execute("SELECT name, file_url FROM quest_walkthrough_file WHERE video_url IS NULL").fetchall()
+    os.makedirs(f"images/{folder}", exist_ok=True)
+    # File URLs contain the upload timestamp, so they identify the version of the image.
+    cache_info: dict[str, str] = {}
+    with contextlib.suppress(FileNotFoundError, json.JSONDecodeError), open(f"images/{folder}/cache_info.json") as f:
+        cache_info = json.load(f)
+    fetch_count = 0
+    cache_count = 0
+    consecutive_failures = 0
+    failed: list[str] = []
+    session = requests.Session()
+    with (
+        timed() as t,
+        progress_bar(rows, len(rows), "Fetching walkthrough images", item_show_func=lambda r: r[0] if r else "") as bar,
+    ):
+        for name, file_url in bar:
+            image_bytes = None
+            if cache_info.get(name) == file_url:
+                with contextlib.suppress(FileNotFoundError), open(f"images/{folder}/{name}", "rb") as f:
+                    image_bytes = f.read()
+                    cache_count += 1
+            if image_bytes is None and consecutive_failures < MAX_CONSECUTIVE_FAILURES:
+                try:
+                    image_bytes = fetch_image(session, folder, SimpleNamespace(file_name=name, file_url=file_url))
+                    cache_info[name] = file_url
+                    fetch_count += 1
+                    consecutive_failures = 0
+                except requests.RequestException:
+                    consecutive_failures += 1
+            if image_bytes is None:
+                failed.append(name)
+                continue
+            conn.execute("UPDATE quest_walkthrough_file SET image = ? WHERE name = ?", (image_bytes, name))
+    with open(f"images/{folder}/cache_info.json", "w") as f:
+        json.dump(cache_info, f)
+    if consecutive_failures >= MAX_CONSECUTIVE_FAILURES:
+        echo(f"{Fore.RED}\tStopped downloading after {consecutive_failures} failures in a row.{Style.RESET_ALL}")
+    if failed:
+        echo(f"{Fore.RED}\tCould not fetch {len(failed):,} walkthrough images.{Style.RESET_ALL}")
+    echo(
+        f"{Fore.GREEN}\tSaved walkthrough images in {t.elapsed:.2f} seconds."
         f"\n\t{fetch_count:,} fetched, {cache_count:,} from cache.{Style.RESET_ALL}",
     )
 
@@ -295,4 +354,6 @@ def fetch_images(
                 timed=timed,
                 echo=echo,
             )
+        if "quests" in enabled_categories:
+            save_walkthrough_images(conn, progress_bar=progress_bar, timed=timed, echo=echo)
         save_maps(conn)

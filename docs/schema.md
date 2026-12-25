@@ -44,6 +44,8 @@ The generated database has the following tables.
 | `quest`                 | Contains information for all quests.                                                |
 | `quest_danger`          | Contains creatures that can be found in a quest.                                    |
 | `quest_reward`          | Contains item rewards for quests.                                                   |
+| `quest_walkthrough`     | Contains the instructions to complete quests.                                       |
+| `quest_walkthrough_file` | Contains the images and videos used in walkthroughs.                               |
 | `rashid_position`       | Contains the positions for the NPC Rashid every day of the week.                    |
 | `spell`                 | Contains information for all spells.                                                |
 | `world`                 | Contains information for all worlds.                                                |
@@ -550,24 +552,31 @@ The generated database has the following tables.
 
 ### quest
 
-|       Column       |         Type          |                        Description                        |
-| ------------------ | --------------------- | --------------------------------------------------------- |
-| article_id         | `INTEGER` / `PRIMARY` | The id of the article containing this quest.              |
-| title              | `TEXT`                | The title of the article containing the quest.            |
-| name               | `TEXT`                | The name of the quest.                                    |
-| location           | `TEXT`                | Location where the quest starts or takes place.           |
-| is_rookgaard_quest | `BOOLEAN`             | Whether this quest is in Rookgaard or not.                |
-| type               | `TEXT`                | The type of quest.                                        |
-| quest_log          | `BOOLEAN`             | Whether this quest is registered in the quest log or not. |
-| legend             | `TEXT`                | Short description of the quest.                           |
-| level_required     | `INTEGER`             | The level required to finish the quest.                   |
-| level_recommended  | `INTEGER`             | The level recommended to finish the quest.                |
-| active_time        | `TEXT`                | Times of the year when this quest is active.              |
-| estimated_time     | `TEXT`                | Estimated time to finish this quest.                      |
-| is_premium         | `BOOLEAN`             | Whether premium account is required to finish the quest.  |
-| version            | `TEXT`                | Client version where this quest was implemented.          |
-| status             | `TEXT`                | The status of the quest in game.                          |
-| timestamp          | `TIMESTAMP`           | ISO 8601 timestamp of the article's last edit.            |
+|        Column        |         Type          |                                  Description                                   |
+| -------------------- | --------------------- | ------------------------------------------------------------------------------ |
+| article_id           | `INTEGER` / `PRIMARY` | The id of the article containing this quest.                                   |
+| title                | `TEXT`                | The title of the article containing the quest.                                 |
+| name                 | `TEXT`                | The name of the quest.                                                         |
+| aliases              | `TEXT`                | Other names the quest is known by.                                             |
+| location             | `TEXT`                | Location where the quest starts or takes place.                                |
+| is_rookgaard_quest   | `BOOLEAN`             | Whether this quest is in Rookgaard or not.                                     |
+| type                 | `TEXT`                | The type of quest.                                                             |
+| quest_log            | `BOOLEAN`             | Whether this quest is registered in the quest log or not.                      |
+| quest_log_name       | `TEXT`                | The name of the quest log entry, if it is known.                               |
+| legend               | `TEXT`                | Short description of the quest.                                                |
+| history              | `TEXT`                | The history of the quest.                                                      |
+| level_required       | `INTEGER`             | The level required to finish the quest.                                        |
+| level_recommended    | `INTEGER`             | The level recommended to finish the quest.                                     |
+| level_note           | `TEXT`                | Clarifications about the required level.                                       |
+| rewards_description  | `TEXT`                | The complete description of the rewards, including the ones that are not items. |
+| dangers_description  | `TEXT`                | The complete description of the dangers.                                       |
+| active_time          | `TEXT`                | Times of the year when this quest is active.                                   |
+| estimated_time       | `TEXT`                | Estimated time to finish this quest.                                           |
+| is_premium           | `BOOLEAN`             | Whether premium account is required to finish the quest.                       |
+| is_partially_premium | `BOOLEAN`             | Whether only a part of the quest requires a premium account.                   |
+| version              | `TEXT`                | Client version where this quest was implemented.                               |
+| status               | `TEXT`                | The status of the quest in game.                                               |
+| timestamp            | `TIMESTAMP`           | ISO 8601 timestamp of the article's last edit.                                 |
 
 
 
@@ -586,6 +595,66 @@ The generated database has the following tables.
 | -------- | --------- | --------------------------------------- |
 | quest_id | `INTEGER` | Id of the quest this reward belongs to. |
 | item_id  | `INTEGER` | Id of the item obtained in this quest.  |
+
+
+
+### quest_walkthrough
+
+|  Column   |         Type          |                                 Description                                 |
+| --------- | --------------------- | --------------------------------------------------------------------------- |
+| quest_id  | `INTEGER` / `PRIMARY` | Id of the quest this walkthrough belongs to.                                |
+| title     | `TEXT` / `NOT NULL`   | The title of the article containing the walkthrough.                        |
+| content   | `TEXT` / `NOT NULL`   | The walkthrough as a JSON list of blocks. See the format below.             |
+| wikitext  | `TEXT` / `NOT NULL`   | The original source of the walkthrough.                                     |
+| timestamp | `TIMESTAMP`           | ISO 8601 timestamp of the article's last edit.                              |
+
+Every block has a `type` that defines its other attributes:
+
+|     Type     |                   Attributes                    |                                Description                                |
+| ------------ | ----------------------------------------------- | ------------------------------------------------------------------------- |
+| `heading`    | `level`, `spans`                                | A section title.                                                          |
+| `paragraph`  | `spans`                                         | Regular text.                                                             |
+| `list_item`  | `depth`, `ordered`, `spans`                     | An entry of a list. The first level has a `depth` of 1.                   |
+| `table`      | `caption`, `rows`                               | Rows are lists of cells, which have a `header` flag and their own `blocks`. |
+| `transcript` | `lines`                                         | A conversation with an NPC, with a list of spans per line.                |
+| `message`    | `style`, `spans`                                | A message shown by the game, e.g. `server`, `sound`, `npc` or `raid`.     |
+| `callout`    | `style`, `title`, `blocks`                      | Highlighted content, e.g. `warning`, `book` or `collapsible`.             |
+| `fight_tip`  | `action`, `element`, `spans`                    | An element to `use` or `equip` in a fight.                                |
+| `articles`   | `caption`, `items`                              | A list of creatures or items, with a `link` and optionally an `amount`.   |
+| `map`        | `x`, `y`, `z`, `zoom`, `markers`                | A position in the map.                                                    |
+| `image`      | `file`, `caption`                               | An image. `file` is the `name` in `quest_walkthrough_file`.               |
+| `video`      | `file`, `caption`                               | A video. `file` is the `name` in `quest_walkthrough_file`.                |
+| `divider`    |                                                 | A separator.                                                              |
+
+`spans`, `caption` and `title` are lists of pieces of text. They always have `text`, and these attributes when they apply:
+
+| Attribute |                                                Description                                                 |
+| --------- | ---------------------------------------------------------------------------------------------------------- |
+| `bold`    | Whether the text is bold.                                                                                  |
+| `italic`  | Whether the text is italic.                                                                                |
+| `link`    | The `title` of the linked article. If it is in the database, also its table as `type`, and its `id`.       |
+| `icon`    | The span is the image of the linked article.                                                               |
+| `image`   | The span is an image. The value is the `name` in `quest_walkthrough_file`.                                 |
+| `map`     | The position the text refers to, as `x`, `y`, `z` and `zoom`.                                              |
+| `url`     | The external page the text links to.                                                                       |
+| `color`   | The span is a box of this color, used in the legends of images.                                            |
+
+!!! note
+
+    The content of TibiaWiki is licensed under [CC-BY-SA](https://www.fandom.com/licensing). When displaying
+    walkthroughs, credit TibiaWiki and link to the original article.
+
+
+
+### quest_walkthrough_file
+
+|  Column   |         Type          |                              Description                               |
+| --------- | --------------------- | ---------------------------------------------------------------------- |
+| name      | `TEXT` / `PRIMARY`    | The name of the file, as referenced in the walkthroughs.               |
+| url       | `TEXT` / `NOT NULL`   | The page of the file in TibiaWiki.                                     |
+| file_url  | `TEXT` / `NOT NULL`   | The URL of the image, or of the preview if it is a video.              |
+| video_url | `TEXT`                | The URL of the video, if the file is one.                              |
+| image     | `BLOB`                | The image's bytes. Empty for videos and when images are skipped.       |
 
 
 

@@ -43,6 +43,7 @@ nav = [
     { Parsers = "api/parsers.md" },
     { Schema = "api/schema.md" },
     { Utilities = "api/utils.md" },
+    { Walkthrough = "api/walkthrough.md" },
   ] },
 ]
 

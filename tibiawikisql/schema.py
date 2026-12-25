@@ -525,19 +525,44 @@ class QuestTable(Table):
     article_id = Column(Integer, primary_key=True)
     title = Column(Text, no_case=True, unique=True)
     name = Column(Text, index=True, no_case=True)
+    aliases = Column(Text)
     location = Column(Text)
     is_rookgaard_quest = Column(Boolean, default=False)
     type = Column(Text, default="quest", index=True)
     quest_log = Column(Boolean, default=False)
+    quest_log_name = Column(Text)
     legend = Column(Text)
+    history = Column(Text)
     level_required = Column(Integer)
     level_recommended = Column(Integer)
+    level_note = Column(Text)
+    rewards_description = Column(Text)
+    dangers_description = Column(Text)
     active_time = Column(Text)
     estimated_time = Column(Text)
     is_premium = Column(Boolean)
+    is_partially_premium = Column(Boolean, default=False)
     version = Column(Text, index=True)
     status = Column(Text, default="active", nullable=False)
     timestamp = Column(Timestamp, nullable=False)
+
+
+class QuestWalkthroughTable(Table, table_name="quest_walkthrough"):
+    """Table to store the walkthroughs of quests."""
+    quest_id = Column(ForeignKey(Integer, "quest", "article_id"), primary_key=True)
+    title = Column(Text, nullable=False)
+    content = Column(Text, nullable=False)
+    wikitext = Column(Text, nullable=False)
+    timestamp = Column(Timestamp, nullable=False)
+
+
+class QuestWalkthroughFileTable(Table, table_name="quest_walkthrough_file"):
+    """Table to store the images and videos used in quest walkthroughs."""
+    name = Column(Text, primary_key=True)
+    url = Column(Text, nullable=False)
+    file_url = Column(Text, nullable=False)
+    video_url = Column(Text)
+    image = Column(Blob)
 
 
 class OutfitQuestTable(Table, table_name="outfit_quest"):
