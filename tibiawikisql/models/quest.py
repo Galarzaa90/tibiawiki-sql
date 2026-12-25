@@ -1,4 +1,6 @@
 import contextlib
+import datetime
+import json
 import sqlite3
 from sqlite3 import Connection, Cursor
 from typing import Any
@@ -15,6 +17,8 @@ from tibiawikisql.schema import (
     QuestDangerTable,
     QuestRewardTable,
     QuestTable,
+    QuestWalkthroughFileTable,
+    QuestWalkthroughTable,
 )
 
 
@@ -160,27 +164,76 @@ class QuestDanger(RowModel, table=QuestDangerTable):
 
 
 
+class QuestWalkthrough(RowModel, table=QuestWalkthroughTable):
+    """The instructions to complete a quest."""
+
+    quest_id: int
+    """The article id of the quest."""
+    title: str
+    """The title of the article containing the walkthrough."""
+    content: str
+    """The blocks of the walkthrough, as JSON. See [tibiawikisql.walkthrough][]."""
+    wikitext: str
+    """The original source of the walkthrough."""
+    timestamp: datetime.datetime
+    """The date of the last edit of the walkthrough."""
+
+    @property
+    def blocks(self) -> list[dict[str, Any]]:
+        """The blocks of the walkthrough."""
+        return json.loads(self.content)
+
+
+class QuestWalkthroughFile(RowModel, table=QuestWalkthroughFileTable):
+    """An image or video used in the walkthroughs."""
+
+    name: str
+    """The name of the file, as referenced by the blocks."""
+    url: str
+    """The URL to the page of the file, with its authors and license."""
+    file_url: str
+    """The URL to the image, or to the preview of the video."""
+    video_url: str | None = None
+    """The URL to the video, if the file is one."""
+    image: bytes | None = Field(None, exclude=True)
+    """The bytes of the image."""
+
+
 class Quest(WikiEntry, WithStatus, WithVersion, RowModel, table=QuestTable):
     """Represents a quest."""
 
     name: str
     """The name of the quest."""
+    aliases: str | None = None
+    """Other names the quest is known by."""
     location: str | None
     """The location of the quest."""
     is_rookgaard_quest: bool
     """Whether this quest is in Rookgaard or not."""
     is_premium: bool
     """Whether this quest requires a Premium account or not."""
+    is_partially_premium: bool = False
+    """Whether only a part of this quest requires a Premium account."""
     type: str | None
     """The type of quest."""
     quest_log: bool | None
     """Whether this quest is registered in the quest log or not."""
+    quest_log_name: str | None = None
+    """The name of the quest log entry, if it is known."""
     legend: str | None
     """The legend of the quest."""
+    history: str | None = None
+    """The history of the quest."""
     level_required: int | None
     """The level required to finish the quest."""
     level_recommended: int | None
     """The recommended level to finish the quest."""
+    level_note: str | None = None
+    """Clarifications about the required level."""
+    rewards_description: str | None = None
+    """The complete description of the rewards, including the ones that are not items."""
+    dangers_description: str | None = None
+    """The complete description of the dangers."""
     active_time: str | None
     """Times of the year when this quest is active."""
     estimated_time: str | None
@@ -189,7 +242,8 @@ class Quest(WikiEntry, WithStatus, WithVersion, RowModel, table=QuestTable):
     """Creatures found in the quest."""
     rewards: list[ItemReward] = Field(default_factory=list)
     """Items rewarded in the quest."""
-
+    walkthrough: QuestWalkthrough | None = None
+    """The walkthrough of the quest."""
 
     def insert(self, conn: sqlite3.Connection | sqlite3.Cursor) -> None:
         super().insert(conn)
@@ -205,4 +259,5 @@ class Quest(WikiEntry, WithStatus, WithVersion, RowModel, table=QuestTable):
             return None
         quest.rewards = [ItemReward(**dict(r)) for r in QuestRewardTable.get_list_by_quest_id(conn, quest.article_id)]
         quest.dangers = [QuestCreature(**dict(r)) for r in QuestDangerTable.get_list_by_quest_id(conn, quest.article_id)]
+        quest.walkthrough = QuestWalkthrough.get_one_by_field(conn, "quest_id", quest.article_id)
         return quest

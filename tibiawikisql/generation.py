@@ -21,6 +21,7 @@ from tibiawikisql.tasks import images as image_tasks
 from tibiawikisql.tasks import item_offers as item_offer_tasks
 from tibiawikisql.tasks import item_proficiency_perks as proficiency_tasks
 from tibiawikisql.tasks import loot_statistics as loot_tasks
+from tibiawikisql.tasks import quest_walkthroughs as walkthrough_tasks
 from tibiawikisql.utils import timed
 
 if TYPE_CHECKING:
@@ -203,6 +204,21 @@ def _run_item_proficiency_perks(
     )
 
 
+def _run_quest_walkthroughs(
+    conn: sqlite3.Connection,
+    _data_store: dict[str, Any],
+    _enabled_categories: set[str],
+) -> None:
+    walkthrough_tasks.generate_quest_walkthroughs(
+        conn,
+        wiki_client=wiki_client,
+        progress_bar=progress_bar,
+        article_label=article_label,
+        timed=timed,
+        echo=click.echo,
+    )
+
+
 def _run_images(conn: sqlite3.Connection, _data_store: dict[str, Any], enabled_categories: set[str]) -> None:
     image_tasks.fetch_images(
         conn,
@@ -221,6 +237,7 @@ POST_TASKS = (
     PostTask("item_offers", _run_item_offers, dependencies=("items", "npcs")),
     PostTask("loot_statistics", _run_loot_statistics, dependencies=("items", "creatures")),
     PostTask("item_proficiency_perks", _run_item_proficiency_perks, dependencies=("items",)),
+    PostTask("quest_walkthroughs", _run_quest_walkthroughs, dependencies=("quests",)),
     PostTask("images", _run_images),
 )
 

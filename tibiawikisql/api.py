@@ -60,6 +60,8 @@ class Image(WikiEntry):
 
     file_url: str
     """The URL to the file."""
+    video_id: str | None = None
+    """The YouTube ID, if the file is a video and its metadata was requested."""
 
     @property
     def extension(self) -> str | None:
@@ -162,7 +164,7 @@ class WikiClient:
         gen = self.get_images_info([name])
         return next(gen)
 
-    def get_images_info(self, names: list[str]) -> Generator[Image | None]:
+    def get_images_info(self, names: list[str], *, include_video_id: bool = False) -> Generator[Image | None]:
         """Get the information of a list of image names.
 
         It is not required to prefix the name with ``File:``, but the extension is required.
@@ -172,6 +174,7 @@ class WikiClient:
 
         Args:
             names: A list of names of images to get the info of.
+            include_video_id: Whether to also fetch the metadata needed to identify videos.
 
         Yields:
             An image's information.
@@ -181,7 +184,7 @@ class WikiClient:
         params = {
             "action": "query",
             "prop": "imageinfo",
-            "iiprop": "url|timestamp",
+            "iiprop": "url|timestamp|metadata" if include_video_id else "url|timestamp",
             "format": "json",
         }
         while True:
@@ -199,11 +202,13 @@ class WikiClient:
                     yield None
                     continue
                 try:
+                    metadata = image_data["imageinfo"][0].get("metadata") or ()
                     yield Image(
                         article_id=image_data["pageid"],
                         title=image_data["title"],
                         timestamp=image_data["imageinfo"][0]["timestamp"],
                         file_url=image_data["imageinfo"][0]["url"],
+                        video_id=next((entry["value"] for entry in metadata if entry["name"] == "videoId"), None),
                     )
                 except KeyError:
                     continue
@@ -245,6 +250,29 @@ class WikiClient:
                     title=article["title"],
                     content=article["revisions"][0]["*"],
                 )
+
+    def get_redirects(self, titles: list[str]) -> dict[str, str]:
+        """Get the articles that a list of titles redirect to.
+
+        Args:
+            titles: The titles to check.
+
+        Returns:
+            A mapping of the titles that are redirects to the title of their target.
+
+        """
+        redirects = {}
+        for i in range(0, len(titles), 50):
+            params = {
+                "action": "query",
+                "redirects": 1,
+                "titles": "|".join(titles[i:i + 50]),
+                "format": "json",
+            }
+            r = self.session.get(self.ENDPOINT, params=params)
+            data = json.loads(r.text)
+            redirects.update({entry["from"]: entry["to"] for entry in data["query"].get("redirects", ())})
+        return redirects
 
     def get_article(self, name: str) -> Article:
         """Get an article's info.

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Added `quest_walkthrough` table, with the walkthroughs of quests as structured blocks.
+- Added `quest_walkthrough_file` table, with the images and videos used in walkthroughs.
+- Added `aliases`, `quest_log_name`, `history`, `level_note`, `rewards_description`, `dangers_description` and
+  `is_partially_premium` to quests.
+- Fix `Quest.quest_log` being false when the article has the name of the quest log entry.
+
 ## 9.0.0 (2026-07-22)
 
 - Fix NPC offers with thousand separators not being parsed properly (e.g. NPC Coco)
